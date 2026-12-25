@@ -158,11 +158,7 @@ class BiliApi {
     }
   }
 
-  /// 搜索（只返回有声小说）
-  ///
-  /// 先用原关键词搜（标题相关性最好），命中太少时再用
-  /// 「关键词 有声小说」补搜一次并合并去重。
-  /// 补搜只在第 1 页做，避免翻页时请求翻倍触发风控。
+  /// 搜索（返回 B 站原始搜索结果，不做听书过滤）
   Future<List<Book>> search(
     String keyword, {
     int page = 1,
@@ -173,32 +169,15 @@ class BiliApi {
   }) async {
     final kw = keyword.trim();
     if (kw.isEmpty) return [];
-    final primary = await _searchRaw(
+    return _searchRaw(
       kw,
       page: page,
       pageSize: pageSize,
       order: order,
       onFirstPage: onFirstPage,
       onRawCount: onRawCount,
+      applyAudioFilter: false,
     );
-    if (page > 1) return primary;
-    if (primary.length >= 6 || _hasAudioHint(kw)) return primary;
-
-    try {
-      final extra = await _searchRaw(
-        '$kw 有声小说',
-        page: page,
-        pageSize: pageSize,
-        order: order,
-      );
-      final seen = primary.map((b) => b.bvid).toSet();
-      for (final b in extra) {
-        if (seen.add(b.bvid)) primary.add(b);
-      }
-    } catch (_) {
-      // 补搜失败不影响主结果
-    }
-    return primary;
   }
 
   /// 热门推荐（榜单）：有声小说按播放量排序，翻页凑量 + 按标题去重
